@@ -18,11 +18,12 @@ dependencies = [
 pourbaix = "pourbaix.__main__:main"
 
 # Dev dependencies --------------------------------------------------------------------
-# codespell/complexipy/mypy/prek ship as PyPI wheels, so they live here.
-# gitleaks is a standalone Go binary — install it separately, see README.
+# codespell/commitizen/complexipy/mypy/prek ship as PyPI wheels, so they live here.
+# betterleaks isn't one: prek builds it from its rev in prek.toml.
 [dependency-groups]
 dev = [
     "codespell",
+    "commitizen",
     "complexipy",
     "prek",
     "pytest",

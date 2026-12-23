@@ -21,11 +21,76 @@ upgrade:
 
 # Git hooks -----------------------------------------------------------------------------
 
+# Needs a git repo with the first commit already on main: see "Git hooks" in
+# README.md. Fails rather than running `git init` itself.
 # Install prek's git hook shims (reads hook types from prek.toml).
-# Initializes a git repo first if this project isn't inside one yet.
 install-hooks:
-    git rev-parse --is-inside-work-tree >/dev/null 2>&1 || git init
+    @git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { \
+        echo 'error: not a git repository. Run `git init` and commit the generated' >&2; \
+        echo 'files on main first, then `just install-hooks`: see "Git hooks" in README.md.' >&2; \
+        exit 1; }
     uv run --frozen prek install
+
+# Checks a commit message against Conventional Commits (prek: commit-msg).
+check-commit-msg file:
+    uv run --frozen cz check --allow-abort --commit-msg-file "{{ file }}"
+
+# On a push: the pushed commits. The first push to an empty remote holds the
+# root commit, so prek sets no FROM ref: then every commit reachable from the
+# pushed ref is checked. Outside a push: origin/HEAD..HEAD, since commits
+# already on the remote (e.g. squash merges GitHub made) are past fixing
+# with a push; all of HEAD's history only without origin/HEAD. git creates
+# origin/HEAD on clone or the first fetch, or: git remote set-head origin --auto
+# Checks the messages of the commits being pushed (prek: pre-push).
+check-commits:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -n "${PRE_COMMIT_TO_REF:-}" ]; then
+        to="$PRE_COMMIT_TO_REF"
+        if [ -n "${PRE_COMMIT_FROM_REF:-}" ]; then
+            uv run --frozen cz check --rev-range "$PRE_COMMIT_FROM_REF..$to"
+        else
+            uv run --frozen cz check --rev-range "$to"
+        fi
+        exit 0
+    fi
+    if git rev-parse -q --verify origin/HEAD >/dev/null; then
+        range="origin/HEAD..HEAD"
+    else
+        range="HEAD"
+    fi
+    # cz fails on an empty range ("No commit found"), e.g. on an up-to-date main.
+    if [ "$(git rev-list --count "$range")" -eq 0 ]; then
+        echo "No commits to check in $range."
+        exit 0
+    fi
+    echo "Checking $range"
+    uv run --frozen cz check --rev-range "$range"
+
+# Convention: <type>/<kebab-description> or
+# <type>/<issue-number>-<kebab-description>, type being a Conventional Commits
+# type, hotfix or release; `main` and tags are exempt. Skip it for one push
+# with: SKIP=check-branch-name git push
+# Outside a push, checks the current branch.
+# Checks the name of the branch being pushed (prek: pre-push).
+check-branch-name:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ref="${PRE_COMMIT_REMOTE_BRANCH:-$(git symbolic-ref -q HEAD || true)}"
+    case "$ref" in
+        refs/heads/*) branch="${ref#refs/heads/}" ;;
+        *) exit 0 ;;  # a tag, or a detached HEAD outside a push
+    esac
+    [ "$branch" = main ] && exit 0
+    types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|hotfix|release'
+    if [[ ! "$branch" =~ ^($types)/[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+        echo "Branch name '$branch' doesn't follow the convention:" >&2
+        echo "  <type>/<kebab-description>  or  <type>/<issue-number>-<kebab-description>" >&2
+        echo "  type: ${types//|/, }; lowercase, digits and hyphens only." >&2
+        echo "Rename it with: git branch -m <new-name>" >&2
+        echo "Or skip this check once: SKIP=check-branch-name git push" >&2
+        exit 1
+    fi
 
 # Template ------------------------------------------------------------------------------
 
@@ -62,48 +127,23 @@ check-spelling *paths=".":
 
 # Fast check of what you're about to commit - run this routinely.
 check-secrets:
-    gitleaks protect --staged --source . --verbose
+    uv run --frozen prek run betterleaks
 
 # Slower full commit-history audit - run occasionally, or before making a repo public.
 check-secrets-history:
-    gitleaks detect --source . --verbose
-
-# Catches drift between prek.toml's gitleaks pin and the installed binary.
-check-versions-sync:
-    #!/usr/bin/env -S uv run --frozen python3
-    import subprocess
-    import sys
-    import tomllib
-    from pathlib import Path
-
-    config = tomllib.loads(Path("prek.toml").read_text())
-    pin = next(
-        repo["rev"].lstrip("v")
-        for repo in config["repos"]
-        if repo.get("repo", "").endswith("gitleaks/gitleaks")
-    )
-
-    installed = subprocess.run(
-        ["gitleaks", "version"], capture_output=True, text=True, check=True,
-    ).stdout.strip().lstrip("v")
-
-    if installed != pin:
-        print(f"Version drift: gitleaks installed {installed}, prek.toml pins {pin}")
-        sys.exit(1)
-
-    print("gitleaks version matches its prek.toml pin.")
+    uv run --frozen prek run betterleaks-history --hook-stage manual
 
 # Test --------------------------------------------------------------------------------
 test target="":
     uv run --frozen pytest {{ target }} --cov --cov-report=term-missing
 
 # Convenience bundle without test
-check-no-test *paths=".": (check-ruff paths) (check-format paths) (check-types paths) (check-complexity paths) (check-spelling paths) check-versions-sync
-    @echo "format + types + complexity + spelling + version-sync OK"
+check-no-test *paths=".": (check-ruff paths) (check-format paths) (check-types paths) (check-complexity paths) (check-spelling paths)
+    @echo "format + types + complexity + spelling OK"
 
 # Convenience bundle: what you'd run before committing.
-check *paths=".": (check-ruff paths) (check-format paths) (check-types paths) (check-complexity paths) (check-spelling paths) check-versions-sync (test paths)
-    @echo "format + types + complexity + spelling + version-sync + tests OK"
+check *paths=".": (check-ruff paths) (check-format paths) (check-types paths) (check-complexity paths) (check-spelling paths) (test paths)
+    @echo "format + types + complexity + spelling + tests OK"
 
 # Project specific commands -----------------------------------------------------------
 
