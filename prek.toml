@@ -7,11 +7,13 @@ default_stages = ["pre-commit", "pre-push"]
 # Hooks that edit files run on pre-commit only: run again on pre-push, an
 # edit would be left as an uncommitted change after the push is rejected.
 # The checks run on pre-push too, as a safety net after `--no-verify`.
+# no-commit-to-branch stops commits on `main` only: on pre-push it would also
+# block `git push -u origin main`, the first push to a new remote.
 [[repos]]
 repo = "https://github.com/pre-commit/pre-commit-hooks"
 rev = "v6.0.0"
 hooks = [
-  { id = "no-commit-to-branch" },
+  { id = "no-commit-to-branch", stages = ["pre-commit"] },
   { id = "trailing-whitespace", stages = ["pre-commit"] },
   { id = "end-of-file-fixer", stages = ["pre-commit"] },
   { id = "mixed-line-ending", args = ["--fix=lf"], stages = ["pre-commit"] },
@@ -23,24 +25,58 @@ hooks = [
   { id = "pretty-format-json", args = ["--autofix", "--indent=4", "--no-ensure-ascii"], stages = ["pre-commit"], exclude = "\\.ipynb$" },
 ]
 
-# Commit message / branch conventions -----------------------------------------
+# Secret scanning. prek builds betterleaks from this rev (`language: golang`,
+# downloading Go itself if needed) into its shared cache, so this rev is the
+# only pin and there's no binary to install. Bump it with `prek autoupdate`,
+# and check it didn't pick a pre-release (`-rc`) tag.
+# `betterleaks` scans the staged diff, on pre-commit only: nothing is staged
+# at pre-push, so it would check nothing there.
+# `betterleaks-history` scans every commit, on request only
+# (`just check-secrets-history`). It needs `always_run`, or prek skips it
+# with "no files to check".
 [[repos]]
-repo = "https://github.com/commitizen-tools/commitizen"
-rev = "v4.13.10"
+repo = "https://github.com/betterleaks/betterleaks"
+rev = "v2.0.3"
 hooks = [
-  { id = "commitizen", stages = ["commit-msg"] },
-  { id = "commitizen-branch", stages = ["pre-push"] },
+  { id = "betterleaks", stages = ["pre-commit"] },
+  { id = "betterleaks", alias = "betterleaks-history", name = "Detect hardcoded secrets in git history", entry = "betterleaks git --redact", stages = ["manual"], always_run = true },
 ]
-
-# Secret scanning — rev kept in sync with the install snippet in README.md
-[[repos]]
-repo = "https://github.com/gitleaks/gitleaks"
-rev = "v8.30.1"
-hooks = [{ id = "gitleaks" }]
 
 # Local project hooks (delegated to justfile) ---------------------------------
 [[repos]]
 repo = "local"
+
+# Commit message and branch name conventions (see README.md, "Git hooks").
+# commitizen is a venv dependency, so uv.lock is its only pin, rather than
+# commitizen's own hooks at a second, separately pinned rev. Its upstream
+# pre-push hook also breaks on the first push to an empty remote: the push
+# then holds the root commit, prek leaves PRE_COMMIT_FROM_REF unset, and the
+# hook's "$PRE_COMMIT_FROM_REF..$PRE_COMMIT_TO_REF" range is invalid.
+# `just check-commits` checks the whole pushed history in that case.
+[[repos.hooks]]
+id = "check-commit-msg"
+name = "check-commit-msg"
+entry = "just check-commit-msg"
+language = "system"
+stages = ["commit-msg"]
+
+[[repos.hooks]]
+id = "check-commits"
+name = "check-commits"
+entry = "just check-commits"
+language = "system"
+always_run = true
+pass_filenames = false
+stages = ["pre-push"]
+
+[[repos.hooks]]
+id = "check-branch-name"
+name = "check-branch-name"
+entry = "just check-branch-name"
+language = "system"
+always_run = true
+pass_filenames = false
+stages = ["pre-push"]
 
 # Format: ruff isort fixes + ruff format
 [[repos.hooks]]
@@ -96,13 +132,3 @@ id = "check-spelling"
 name = "check-spelling"
 entry = "just check-spelling"
 language = "system"
-
-# Catches drift between this file's gitleaks pin and what's actually
-# installed (gitleaks isn't a venv dependency, so this is its only check).
-[[repos.hooks]]
-id = "check-versions-sync"
-name = "check-versions-sync"
-entry = "just check-versions-sync"
-language = "system"
-always_run = true
-pass_filenames = false
