@@ -134,8 +134,11 @@ check-secrets-history:
     uv run --frozen prek run betterleaks-history --hook-stage manual
 
 # Test --------------------------------------------------------------------------------
+# "." (what `just check` passes) means the whole project, so it's dropped:
+# pytest then uses testpaths from pyproject.toml, which an explicit path skips.
+# Runs the tests and doctests, with coverage.
 test target="":
-    uv run --frozen pytest {{ target }} --cov --cov-report=term-missing
+    uv run --frozen pytest {{ if target == "." { "" } else { target } }} --cov --cov-report=term-missing
 
 # Convenience bundle without test
 check-no-test *paths=".": (check-ruff paths) (check-format paths) (check-types paths) (check-complexity paths) (check-spelling paths)

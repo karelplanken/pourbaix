@@ -153,15 +153,15 @@ on the remote yet (`origin/HEAD..HEAD`), so a bad commit already on
 ### Dev commands
 
 ```
-just format                 # ruff check --fix + ruff format
-just check-format           # ruff format --check (non-mutating)
-just check-types            # mypy
-just check-complexity       # complexipy
-just check-spelling         # codespell
-just check-secrets          # betterleaks, staged changes only — run before committing
-just check-secrets-history  # betterleaks, every commit in the git history
-just test                   # pytest + coverage
-just check                  # format + types + complexity + spelling + test bundle
+just format           # ruff check --fix + ruff format
+just check-format     # ruff format --check (non-mutating)
+just check-types      # mypy
+just check-complexity # complexipy
+just check-spelling      # codespell
+just check-secrets       # betterleaks, staged changes only — run before committing
+just check-secrets-history # betterleaks, every commit in the git history
+just test                # pytest (tests + doctests) + coverage
+just check               # format + types + complexity + spelling + test bundle
 ```
 
 `check-secrets` is deliberately not part of the `just check` bundle — it only makes sense

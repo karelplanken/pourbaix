@@ -1,10 +1,9 @@
 # Changes here will be overwritten by Copier
-_commit: v3.0.0
+_commit: v3.1.0
 _src_path: gh:karelplanken/python-project-templates
 author_name: Karel Planken
 license_year: '2026'
-project_description: Generate Pourbaix diagrams with pymatgen and the Materials Project
-    API.
+project_description: Generate Pourbaix diagrams with pymatgen and the Materials Project API.
 project_keywords: pourbaix, pymatgen, materials-project, electrochemistry
 project_name: Pourbaix Diagram Generator
 project_shape: app

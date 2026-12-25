@@ -140,10 +140,20 @@ reportMissingTypeStubs = "none"
 max-complexity-allowed = 15
 
 # pytest / coverage -------------------------------------------------------------------
-# --cov-fail-under is a starting point, not a mandate — adjust per project.
+# --doctest-modules also runs the examples in docstrings, in the directories
+# listed in testpaths: add any other directory that holds doctests.
 [tool.pytest.ini_options]
-testpaths = ["tests/"]
-addopts = "--cov=pourbaix --cov-report=term-missing --cov-fail-under=80"
+testpaths = ["tests/", "src/"]
+addopts = "--doctest-modules --cov=pourbaix --cov-report=term-missing"
+
+# fail_under is a starting point, not a mandate — adjust per project.
+# Tests never run a module's `if __name__ == '__main__':` block, so it doesn't
+# count against coverage. (The dots are regex wildcards: either quote style.)
+[tool.coverage.report]
+fail_under = 80
+exclude_also = [
+    'if __name__ == .__main__.:',
+]
 
 # codespell ---------------------------------------------------------------------------
 [tool.codespell]
