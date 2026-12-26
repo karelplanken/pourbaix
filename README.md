@@ -124,15 +124,21 @@ Or, with the GitHub CLI installed: `gh repo create --source . --push`.
 The hooks run formatting, type checks, complexity checks, generic file
 hygiene, spell checking and secret scanning before each commit; commit
 messages are checked against [Conventional Commits](https://www.conventionalcommits.org/)
-(commitizen) as you commit, and again for every pushed commit. On push,
-the branch name is checked too: `<type>/<kebab-description>` or
+(commitizen) as you commit, and again for every pushed commit.
+
+Every push also runs `just check` on the whole project, tests included,
+whichever files changed, and checks the branch name:
+`<type>/<kebab-description>` or
 `<type>/<issue-number>-<kebab-description>`, with type one of `feat`
 `fix` `docs` `style` `refactor` `perf` `test` `build` `ci` `chore`
 `revert` (the commit types) or `hotfix` `release`, lowercase, digits and
 hyphens only (e.g. `feat/csv-export`, `fix/12-empty-input`). `main` is
-exempt. To skip one hook for a single command, name it in `SKIP`, e.g.
-`SKIP=check-branch-name git push` for an exploratory branch; `--no-verify`
-skips all of them.
+exempt.
+
+To skip one hook for a single command, name it in `SKIP`, e.g.
+`SKIP=check git push` to push unfinished work, or
+`SKIP=check-branch-name git push` for an exploratory branch;
+`--no-verify` skips all of them.
 
 The hooks only check commits made in your local repository. Commits that
 GitHub (or another host) creates, like a squash merge, never pass through
@@ -153,15 +159,15 @@ on the remote yet (`origin/HEAD..HEAD`), so a bad commit already on
 ### Dev commands
 
 ```
-just format           # ruff check --fix + ruff format
-just check-format     # ruff format --check (non-mutating)
-just check-types      # mypy
-just check-complexity # complexipy
-just check-spelling      # codespell
-just check-secrets       # betterleaks, staged changes only — run before committing
-just check-secrets-history # betterleaks, every commit in the git history
-just test                # pytest (tests + doctests) + coverage
-just check               # format + types + complexity + spelling + test bundle
+just format                 # ruff check --fix + ruff format
+just check-format           # ruff format --check (non-mutating)
+just check-types            # mypy
+just check-complexity       # complexipy
+just check-spelling         # codespell
+just check-secrets          # betterleaks, staged changes only — run before committing
+just check-secrets-history  # betterleaks, every commit in the git history
+just test                   # pytest (tests + doctests) + coverage
+just check                  # format + types + complexity + spelling + test bundle
 ```
 
 `check-secrets` is deliberately not part of the `just check` bundle — it only makes sense

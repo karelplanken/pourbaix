@@ -87,25 +87,6 @@ language = "system"
 types = ["python"]
 stages = ["pre-commit"]
 
-# Pre-push twins of ruff-format, which fixes on pre-commit only: the same
-# lint and format checks, without fixing, as a safety net after
-# `git commit --no-verify`.
-[[repos.hooks]]
-id = "check-ruff"
-name = "check-ruff"
-entry = "just check-ruff"
-language = "system"
-types = ["python"]
-stages = ["pre-push"]
-
-[[repos.hooks]]
-id = "check-format"
-name = "check-format"
-entry = "just check-format"
-language = "system"
-types = ["python"]
-stages = ["pre-push"]
-
 # Static type checking via mypy
 [[repos.hooks]]
 id = "check-types"
@@ -113,6 +94,7 @@ name = "check-types"
 entry = "just check-types"
 language = "system"
 types = ["python"]
+stages = ["pre-commit"]
 # mypy follows imports, so it checks the whole project, not just the
 # files prek passes (a change in one file can break types in another).
 pass_filenames = false
@@ -124,6 +106,7 @@ name = "check-complexity"
 entry = "just check-complexity"
 language = "system"
 types = ["python"]
+stages = ["pre-commit"]
 
 # Spell checking — a venv dependency like the tools above, so it's a single
 # pin (pyproject.toml) rather than a second one to keep in sync here.
@@ -132,3 +115,18 @@ id = "check-spelling"
 name = "check-spelling"
 entry = "just check-spelling"
 language = "system"
+stages = ["pre-commit"]
+
+# The whole `just check` bundle, tests included, before every push. It
+# doesn't go by the pushed files: a change in pyproject.toml or uv.lock can
+# break checks on Python files that aren't in the push. It's also the safety
+# net after `git commit --no-verify`. Skip it for one push, e.g. for
+# unfinished work, with: SKIP=check git push
+[[repos.hooks]]
+id = "check"
+name = "check"
+entry = "just check"
+language = "system"
+always_run = true
+pass_filenames = false
+stages = ["pre-push"]
