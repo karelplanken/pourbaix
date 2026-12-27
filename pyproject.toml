@@ -146,6 +146,11 @@ max-complexity-allowed = 15
 testpaths = ["tests/", "src/"]
 addopts = "--doctest-modules --cov=pourbaix --cov-report=term-missing"
 
+# Tests run their own code by definition, so counting them would only raise
+# the percentage.
+[tool.coverage.run]
+omit = ["tests/*"]
+
 # fail_under is a starting point, not a mandate — adjust per project.
 # Tests never run a module's `if __name__ == '__main__':` block, so it doesn't
 # count against coverage. (The dots are regex wildcards: either quote style.)
